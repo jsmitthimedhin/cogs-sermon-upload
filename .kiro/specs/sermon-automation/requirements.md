@@ -2,7 +2,7 @@
 
 ## Introduction
 
-A Go CLI tool (`cogs-sermon-upload`) that automates the weekly sermon processing workflow for a church. The current manual process involves trimming raw audio from a USB drive, amplifying volume in GarageBand, exporting to MP3, uploading to Spotify for Podcasters, uploading to the church Tithely website, and posting links on Facebook. This tool consolidates all steps into a single command-line workflow, using speech recognition to automatically detect sermon boundaries, reducing the ~30 minute weekly task to a single invocation.
+A Go CLI tool (`cogs-sermon-upload`) that automates the weekly sermon audio processing workflow for a church. The current manual process involves trimming raw audio from a USB drive, amplifying volume in GarageBand, and exporting to MP3. This tool consolidates all audio processing steps into a single command-line workflow, using speech recognition to automatically detect sermon boundaries, reducing the ~30 minute weekly task to a single invocation.
 
 ## Glossary
 
@@ -15,10 +15,7 @@ A Go CLI tool (`cogs-sermon-upload`) that automates the weekly sermon processing
 - **Normalized_Audio**: The trimmed audio after volume amplification/normalization has been applied
 - **MP3_Export**: The final audio file encoded in MP3 format, ready for distribution
 - **Sermon_Metadata**: A structured set of fields describing the sermon: date, title, preacher name, liturgical season, and scripture readings
-- **Spotify_Uploader**: The component responsible for uploading episodes to Spotify for Podcasters via its API
-- **Tithely_Uploader**: The component responsible for uploading sermon audio to the church Tithely website
-- **Facebook_Publisher**: The component responsible for creating a post on the church Facebook page and commenting with links
-- **Config_File**: A YAML or TOML configuration file storing API credentials, default paths, and church-specific settings
+- **Config_File**: A YAML configuration file storing default paths, speech recognition phrases, and audio processing settings
 - **FFmpeg**: An external audio processing dependency used for trimming, amplification, and MP3 encoding
 
 ## Requirements
@@ -81,7 +78,7 @@ A Go CLI tool (`cogs-sermon-upload`) that automates the weekly sermon processing
 
 ### Requirement 5: Sermon Metadata Collection
 
-**User Story:** As a church media volunteer, I want to provide sermon details (date, title, preacher, liturgical season, readings), so that all uploads have consistent and complete descriptions.
+**User Story:** As a church media volunteer, I want to provide sermon details (date, title, preacher, liturgical season, readings), so that the output file is named correctly and metadata is recorded.
 
 #### Acceptance Criteria
 
@@ -89,75 +86,37 @@ A Go CLI tool (`cogs-sermon-upload`) that automates the weekly sermon processing
 2. WHERE Sermon_Metadata fields are not provided via flags, THE CLI SHALL prompt the user interactively for each missing field
 3. IF the `--date` flag value is not a valid date in YYYY-MM-DD format, THEN THE CLI SHALL exit with an error message indicating the expected format
 4. THE CLI SHALL format a description string from the Sermon_Metadata containing: date, sermon title, preacher name, liturgical season, and readings
-5. WHEN all metadata is collected, THE CLI SHALL display the formatted description for user confirmation before proceeding with uploads
+5. WHEN all metadata is collected, THE CLI SHALL display the formatted description for user confirmation before proceeding
 
-### Requirement 6: Spotify for Podcasters Upload
+### Requirement 6: Configuration Management
 
-**User Story:** As a church media volunteer, I want the CLI to upload the MP3 and metadata to Spotify for Podcasters, so that the sermon is published as a podcast episode automatically.
-
-#### Acceptance Criteria
-
-1. WHEN the MP3_Export and Sermon_Metadata are ready, THE Spotify_Uploader SHALL upload the episode to the configured Spotify for Podcasters account
-2. THE Spotify_Uploader SHALL set the episode title, description, and publication date from the Sermon_Metadata
-3. IF the Spotify API returns an authentication error, THEN THE Spotify_Uploader SHALL exit with an error message instructing the user to refresh credentials in the Config_File
-4. IF the Spotify API returns a rate limit or server error, THEN THE Spotify_Uploader SHALL retry the upload up to 3 times with exponential backoff
-5. WHEN the upload succeeds, THE Spotify_Uploader SHALL output the episode URL to the user
-
-### Requirement 7: Tithely Website Upload
-
-**User Story:** As a church media volunteer, I want the CLI to upload the sermon to the church Tithely website, so that the sermon is available on the church site without manual browser interaction.
-
-#### Acceptance Criteria
-
-1. WHEN the MP3_Export and Sermon_Metadata are ready, THE Tithely_Uploader SHALL upload the sermon audio to the configured Tithely church site
-2. THE Tithely_Uploader SHALL set the sermon title, description, and date from the Sermon_Metadata
-3. IF the Tithely API returns an authentication error, THEN THE Tithely_Uploader SHALL exit with an error message instructing the user to update credentials in the Config_File
-4. IF the Tithely API returns a server error, THEN THE Tithely_Uploader SHALL retry the upload up to 3 times with exponential backoff
-5. WHEN the upload succeeds, THE Tithely_Uploader SHALL output the sermon page URL to the user
-
-### Requirement 8: Facebook Page Post
-
-**User Story:** As a church media volunteer, I want the CLI to create a Facebook post on the church page and comment with the Spotify and Tithely links, so that the congregation is notified with a single action.
-
-#### Acceptance Criteria
-
-1. WHEN both the Spotify episode URL and Tithely sermon URL are available, THE Facebook_Publisher SHALL create a post on the configured church Facebook page with the sermon title and description
-2. WHEN the Facebook post is created, THE Facebook_Publisher SHALL add a comment containing the Spotify episode URL and the Tithely sermon URL
-3. IF the Facebook API returns an authentication error, THEN THE Facebook_Publisher SHALL exit with an error message instructing the user to refresh the page access token in the Config_File
-4. IF the Facebook API returns a rate limit or server error, THEN THE Facebook_Publisher SHALL retry the request up to 3 times with exponential backoff
-5. WHEN the post and comment are created, THE Facebook_Publisher SHALL output the Facebook post URL to the user
-
-### Requirement 9: Configuration Management
-
-**User Story:** As a church media volunteer, I want to store API credentials and default settings in a configuration file, so that I do not have to re-enter them each week.
+**User Story:** As a church media volunteer, I want to store default settings in a configuration file, so that I do not have to re-enter them each week.
 
 #### Acceptance Criteria
 
 1. THE CLI SHALL read configuration from a YAML file located at `~/.cogs-sermon-upload/config.yaml`
 2. WHERE a `--config` flag is provided, THE CLI SHALL read configuration from the specified file path instead of the default
-3. THE Config_File SHALL store: Spotify API credentials, Tithely API credentials, Facebook page access token, Facebook page ID, default output directory, default loudness target, Sermon_Start_Phrase patterns, and Sermon_End_Phrase patterns
-4. IF the Config_File does not exist on first run, THEN THE CLI SHALL create a template Config_File with placeholder values and exit with a message instructing the user to fill in credentials
-5. THE CLI SHALL validate that all required credentials are present in the Config_File before attempting any uploads
-6. THE CLI SHALL NOT log or print API credentials, tokens, or secrets to stdout or stderr at any verbosity level
+3. THE Config_File SHALL store: default output directory, default loudness target, default bitrate, Sermon_Start_Phrase patterns, and Sermon_End_Phrase patterns
+4. IF the Config_File does not exist on first run, THEN THE CLI SHALL create a template Config_File with default values and exit with a message instructing the user to review settings
+5. THE Config_File SHALL be created with `0600` permissions (user read/write only)
 
-### Requirement 10: Workflow Orchestration
+### Requirement 7: Workflow Orchestration
 
-**User Story:** As a church media volunteer, I want to run the entire workflow with a single command, so that the full process from audio trimming to social media posting completes without manual intervention between steps.
+**User Story:** As a church media volunteer, I want to run the entire workflow with a single command, so that the full process from boundary detection to MP3 export completes without manual intervention between steps.
 
 #### Acceptance Criteria
 
-1. THE CLI SHALL execute the workflow steps in order: detect sermon boundaries via speech recognition, trim audio, normalize volume, export MP3, upload to Spotify, upload to Tithely, post to Facebook
-2. WHERE a `--skip` flag is provided with step names (e.g., `--skip spotify,facebook`), THE CLI SHALL skip the specified steps
+1. THE CLI SHALL execute the workflow steps in order: detect sermon boundaries via speech recognition, trim audio, normalize volume, export MP3
+2. WHERE a `--skip` flag is provided with step names (e.g., `--skip detect,trim`), THE CLI SHALL skip the specified steps
 3. WHEN each step completes, THE CLI SHALL print a status message indicating success and the step name
 4. IF any step fails, THEN THE CLI SHALL stop execution, print the error, and indicate which steps completed and which remain
-5. WHEN all steps complete, THE CLI SHALL print a summary listing all output URLs and the path to the MP3_Export
+5. WHEN all steps complete, THE CLI SHALL print a summary listing the path to the MP3_Export
 
-### Requirement 11: Dry Run Mode
+### Requirement 8: Dry Run Mode
 
 **User Story:** As a church media volunteer, I want a dry run mode that shows what the CLI would do without making changes, so that I can verify the configuration and metadata before committing.
 
 #### Acceptance Criteria
 
-1. WHERE the `--dry-run` flag is provided, THE CLI SHALL execute audio processing steps (trim, normalize, export) but skip all upload and posting steps
-2. WHILE in dry run mode, THE CLI SHALL print the actions that would be taken for each skipped step, including the target URLs and metadata that would be sent
-3. WHILE in dry run mode, THE CLI SHALL prefix each output line with `[DRY RUN]` to clearly indicate no external changes are being made
+1. WHERE the `--dry-run` flag is provided, THE CLI SHALL execute all audio processing steps but prefix each output line with `[DRY RUN]` to clearly indicate the mode
+2. WHILE in dry run mode, THE CLI SHALL print the actions that would be taken for each step
