@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"strings"
-	"time"
 
 	"cogs-sermon-upload/audio"
 	"cogs-sermon-upload/config"
@@ -14,14 +13,6 @@ import (
 
 	"github.com/spf13/cobra"
 )
-
-// noopTranscriber is used when CGo is not available. It returns an error
-// instructing the user to rebuild with CGo enabled and install the Vosk model.
-type noopTranscriber struct{}
-
-func (n *noopTranscriber) Transcribe(_ string) ([]audio.TranscriptWord, time.Duration, error) {
-	return nil, 0, fmt.Errorf("speech recognition requires CGo: rebuild with CGO_ENABLED=1 and install the Vosk model")
-}
 
 // CLI flag variables.
 var (
@@ -153,9 +144,8 @@ func runRoot(cmd *cobra.Command, args []string) error {
 		DryRun:    dryRun,
 	}
 
-	// 9. Use a noop transcriber when CGo is not available.
-	//    In CGo builds, the caller would supply a *audio.VoskTranscriber instead.
-	var transcriber audio.Transcriber = &noopTranscriber{}
+	// 9. Use Whisper CLI for speech recognition.
+	var transcriber audio.Transcriber = &audio.WhisperTranscriber{}
 
 	// 10. Run the pipeline.
 	_, err = pipeline.Run(filePath, cfg, meta, opts, transcriber)

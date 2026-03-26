@@ -1,0 +1,12 @@
+audio:
+  start_phrases:
+    - "Let's pray"
+    - "Let us pray"
+  end_phrases:
+    - "Let us confess our faith in the words of the Nicene creed"
+    - "Let us confess our faith"
+
+output:
+  directory: "."
+  loudness_target: -16.0
+  bitrate: 128
