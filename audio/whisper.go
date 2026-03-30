@@ -16,6 +16,9 @@ type WhisperTranscriber struct {
 	// Model is the Whisper model size (tiny, base, small, medium, large).
 	// Defaults to "base" if empty.
 	Model string
+	// DumpTranscript, if non-empty, writes the full word-level transcript
+	// to this file path for debugging phrase detection issues.
+	DumpTranscript string
 }
 
 // whisperSegment represents a segment from Whisper's JSON output.
@@ -117,6 +120,16 @@ func (w *WhisperTranscriber) Transcribe(audioPath string) ([]TranscriptWord, tim
 	}
 
 	totalDuration := time.Duration(maxEnd * float64(time.Second))
+
+	// Dump transcript to file if requested.
+	if w.DumpTranscript != "" {
+		if err := writeTranscriptDump(w.DumpTranscript, words); err != nil {
+			fmt.Fprintf(os.Stderr, "warning: failed to write transcript dump: %v\n", err)
+		} else {
+			fmt.Printf("Transcript saved to %s\n", w.DumpTranscript)
+		}
+	}
+
 	return words, totalDuration, nil
 }
 
@@ -156,4 +169,19 @@ func trimPunctuation(s string) string {
 	}
 
 	return string(result)
+}
+
+// writeTranscriptDump writes the full word-level transcript to a text file.
+// Each line shows the timestamp and the word as seen by the phrase matcher.
+func writeTranscriptDump(path string, words []TranscriptWord) error {
+	f, err := os.Create(path)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+
+	for _, w := range words {
+		fmt.Fprintf(f, "[%s - %s] %s\n", w.Start, w.End, w.Word)
+	}
+	return nil
 }

@@ -16,18 +16,19 @@ import (
 
 // CLI flag variables.
 var (
-	filePath   string
-	date       string
-	title      string
-	preacher   string
-	season     string
-	readings   string
-	skip       string
-	dryRun     bool
-	configPath string
-	loudness   float64
-	bitrate    int
-	outputDir  string
+	filePath       string
+	date           string
+	title          string
+	preacher       string
+	season         string
+	readings       string
+	skip           string
+	dryRun         bool
+	configPath     string
+	loudness       float64
+	bitrate        int
+	outputDir      string
+	transcriptFile string
 )
 
 var rootCmd = &cobra.Command{
@@ -55,6 +56,7 @@ func init() {
 	rootCmd.Flags().Float64Var(&loudness, "loudness", -16.0, "Target loudness in LUFS")
 	rootCmd.Flags().IntVar(&bitrate, "bitrate", 128, "MP3 bitrate in kbps")
 	rootCmd.Flags().StringVar(&outputDir, "output-dir", ".", "Output directory for MP3")
+	rootCmd.Flags().StringVar(&transcriptFile, "transcript", "", "Save the full transcript to this file for debugging")
 }
 
 // parseSkipSteps splits the comma-separated --skip flag value into a slice of
@@ -145,7 +147,13 @@ func runRoot(cmd *cobra.Command, args []string) error {
 	}
 
 	// 9. Use Whisper CLI for speech recognition.
-	var transcriber audio.Transcriber = &audio.WhisperTranscriber{}
+	whisperTranscriber := &audio.WhisperTranscriber{
+		Model: cfg.Audio.WhisperModel,
+	}
+	if transcriptFile != "" {
+		whisperTranscriber.DumpTranscript = transcriptFile
+	}
+	var transcriber audio.Transcriber = whisperTranscriber
 
 	// 10. Run the pipeline.
 	_, err = pipeline.Run(filePath, cfg, meta, opts, transcriber)

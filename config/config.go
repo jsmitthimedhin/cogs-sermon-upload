@@ -25,6 +25,7 @@ type Config struct {
 type AudioConfig struct {
 	StartPhrases []string `yaml:"start_phrases"`
 	EndPhrases   []string `yaml:"end_phrases"`
+	WhisperModel string   `yaml:"whisper_model"`
 }
 
 // OutputConfig holds output defaults.
@@ -73,6 +74,9 @@ const templateContent = `audio:
     - "Let us pray"
   end_phrases:
     - "Let us confess our faith in the words of the Nicene creed"
+  # Whisper model: tiny, base, small, medium, large
+  # Larger models are more accurate but slower. "small" is a good balance.
+  whisper_model: "small"
 
 output:
   directory: "."
